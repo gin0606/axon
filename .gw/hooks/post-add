@@ -24,7 +24,6 @@ if [ ! -e "$GW_WORKTREE_PATH/CLAUDE.local.md" ] \
 fi
 
 if command -v mise >/dev/null 2>&1; then
-  mise trust
   mise install
   # hook は非対話 sh で動くので mise activate の shell hook が効かない。ここで PATH を
   # 通さないと、以降のコマンドが worktree の tool 定義ではなく外側シェルの PATH を使う
