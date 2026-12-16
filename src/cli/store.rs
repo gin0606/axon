@@ -9,19 +9,26 @@ use axon::{
 pub(super) fn context() -> Context {
     axon::context_now()
 }
-/// Resolves a complete ID or a unique suffix among the Entities of the view, including one
-/// that has only Notes: its Notes are readable, and the operations that need a record
-/// reject it themselves.
+/// The random part of an Entity ID: what follows its last hyphen. A generated random part
+/// holds no hyphen while a prefix may; an ID without a hyphen has none.
+pub(super) fn random_part(id: &EntityId) -> Option<&str> {
+    id.as_ref().rsplit_once('-').map(|(_, random)| random)
+}
+/// Resolves a complete ID, or the whole random part of exactly one ID, among the Entities of
+/// the view, including one that has only Notes: its Notes are readable, and the operations
+/// that need a record reject it themselves. A shorter part of an ID resolves to nothing, so
+/// that a mistyped or cut-off ID cannot name another Entity.
 pub(super) fn resolve(view: &record::View, value: &str) -> Result<EntityId> {
     let exact: EntityId = value.to_owned().try_into()?;
-    // A complete ID always resolves to itself, even when it is also the tail of a longer ID.
+    // A complete ID always resolves to itself, even when it is also the random part of
+    // another ID.
     if view.is_known(&exact) || view.noted_only().contains(&exact) {
         return Ok(exact);
     }
     let mut matches: Vec<_> = view
         .known()
         .chain(view.noted_only())
-        .filter(|id| id.as_ref().ends_with(value))
+        .filter(|id| random_part(id) == Some(value))
         .cloned()
         .collect();
     matches.sort();

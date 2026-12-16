@@ -294,7 +294,7 @@ pub(super) enum Condition {
         after_help = "Example: axon condition allow ID --digest DIGEST\nTake the DIGEST from condition unapproved, or from this command's refusal of a mismatched digest, after reading the Command (not from show --details, whose description can hold lines of the same form): the approval is refused if the condition has changed since. Without --digest the condition as it is now is approved, unread.\nThe approval is not a record: it has no reason and does not appear in log. It covers the same command on every Entity, in this clone (inside Git) or this management root (outside Git).\nNo command revokes an approval: delete the digest's line from the approvals file (axon-condition-approvals in the common Git directory, or a file under axon-condition-approvals in the state directory outside Git), or delete the file to discard every approval."
     )]
     Allow {
-        /// The complete Entity ID; a suffix is not resolved
+        /// The complete Entity ID; its random part is not resolved
         id: String,
         /// The digest of the command you checked: 64 lowercase hexadecimal characters
         #[arg(long, value_parser = parse_digest)]
@@ -361,7 +361,8 @@ pub(super) struct Change {
 }
 const REASON_HELP: &str = "Optional decision reason saved with the operation: one nonblank line of at most 500 characters, without control characters. See axon docs for when it is saved and how it differs from descriptions and Notes.";
 /// The help for a positional Entity ID that has no more specific role.
-const ENTITY_ID_HELP: &str = "Entity ID: the complete ID or a unique ending of it";
+const ENTITY_ID_HELP: &str =
+    "Entity ID: the complete ID, or its whole random part (what follows the last hyphen)";
 /// The label help shared by the commands that take one.
 const LABEL_HELP: &str = "Every Entity has exactly one label from a fixed set: bug, feat, chore, docs, test, refactor, spike.
 A label classifies the kind of work; it is not a priority and changes no lifecycle rule, candidate list or situation. A Group's label is the main kind of work across the Group.
@@ -465,7 +466,8 @@ pub(super) enum Notes {
     },
     /// Read one Note by its complete stable ID
     Show {
-        /// ID of the Entity the Note belongs to: the complete ID or a unique ending of it
+        /// ID of the Entity the Note belongs to: the complete ID, or its whole random part (what
+        /// follows the last hyphen)
         id: String,
         /// The complete Note ID, as printed by note add, note list and note search
         note_id: String,

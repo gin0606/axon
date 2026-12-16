@@ -6,7 +6,7 @@ use super::{
         command_lines, confirmation, converted, declaration_changes, declaration_ids,
         plain_command_lines, situation_label,
     },
-    store::{context, fresh_entity_id, open, resolve},
+    store::{context, fresh_entity_id, open, random_part, resolve},
 };
 use axon::{
     Result,
@@ -446,9 +446,9 @@ pub(super) fn dependency(command: Dependency) -> Result<Output> {
         Ok((record, confirmation(&id, &format!("{result} {needs}"))))
     })
 }
-/// The dependency of the Entity that `value` names: completely, or by a unique suffix when
-/// `value` is not the complete ID of any Entity. None when no dependency matches, an error
-/// when several do.
+/// The dependency of the Entity that `value` names: completely, or by its whole random part
+/// when `value` is not the complete ID of any Entity. None when no dependency matches, an
+/// error when several do.
 fn resolve_dependency(view: &View, id: &EntityId, value: &str) -> Result<Option<EntityId>> {
     let Some(current) = view.current(id) else {
         return Ok(None);
@@ -464,7 +464,7 @@ fn resolve_dependency(view: &View, id: &EntityId, value: &str) -> Result<Option<
     let matches: Vec<_> = current
         .needs
         .iter()
-        .filter(|need| need.as_ref().ends_with(value))
+        .filter(|need| random_part(need) == Some(value))
         .collect();
     match matches.as_slice() {
         [] => Ok(None),
@@ -543,8 +543,8 @@ pub(super) fn transition(args: Change, operation: Operation) -> Result<Output> {
 /// string read here, so a later change of the condition is never approved by this call.
 pub(super) fn allow(value: String, expected: Option<String>) -> Result<Output> {
     let opened = super::store::Read::open()?;
-    // A suffix could resolve to a complete ID someone else brought in by a record, so only
-    // the complete ID is taken.
+    // A random part could resolve to a complete ID someone else brought in by a record, so
+    // only the complete ID is taken.
     let id: EntityId = value.clone().try_into()?;
     if opened.view.noted_only().contains(&id) {
         return Err(axon::Error::Invalid(format!(
@@ -556,20 +556,20 @@ pub(super) fn allow(value: String, expected: Option<String>) -> Result<Output> {
             "no Entity with the complete ID {value}; condition allow takes only a complete ID"
         )));
     }
-    // The ID typed may also be meant as the end of another ID; then which Entity is meant is
-    // not certain, and the one that merely matches could be someone else's.
-    let mut longer: Vec<_> = opened
+    // The ID typed may also be meant as the random part of another ID; then which Entity is
+    // meant is not certain, and the one that merely matches could be someone else's.
+    let mut others: Vec<_> = opened
         .view
         .known()
         .chain(opened.view.noted_only())
-        .filter(|other| **other != id && other.as_ref().ends_with(value.as_str()))
+        .filter(|other| random_part(other) == Some(value.as_str()))
         .map(ToString::to_string)
         .collect();
-    if !longer.is_empty() {
-        longer.sort();
+    if !others.is_empty() {
+        others.sort();
         return Err(axon::Error::Invalid(format!(
-            "{value} is also the end of {}; approve by the ID you mean, written in full",
-            longer.join(", ")
+            "{value} is also the random part of {}; approve by the ID you mean, written in full",
+            others.join(", ")
         )));
     }
     let Some(current) = opened.view.current(&id) else {
@@ -658,11 +658,17 @@ mod tests {
                 .unwrap();
             store.insert(Entry::Record(record)).unwrap();
         };
-        register(&mut store, "t-abc", &[]);
+        register(&mut store, "abc", &[]);
         register(&mut store, "xt-abc", &[]);
         register(&mut store, "t-twin-q", &[]);
         register(&mut store, "t-other-q", &[]);
-        register(&mut store, "t-user", &["xt-abc", "t-twin-q", "t-other-q"]);
+        register(&mut store, "p-solo", &[]);
+        register(&mut store, "r-solo", &[]);
+        register(
+            &mut store,
+            "t-user",
+            &["xt-abc", "t-twin-q", "t-other-q", "p-solo"],
+        );
         let view = store.view().unwrap();
         let user: EntityId = "t-user".to_string().try_into().unwrap();
         let found = |value: &str| {
@@ -671,14 +677,17 @@ mod tests {
                 .map(|id| id.to_string())
         };
         // A dependency named completely wins; a complete ID of another Entity resolves to
-        // that Entity (none here), even when it is the suffix of a dependency.
+        // that Entity (none here), even when it is the random part of a dependency.
         assert_eq!(found("xt-abc").as_deref(), Some("xt-abc"));
-        assert_eq!(found("t-abc"), None);
-        // A suffix unique among the dependencies resolves although the store has more.
-        assert_eq!(found("twin-q").as_deref(), Some("t-twin-q"));
-        assert_eq!(found("abc").as_deref(), Some("xt-abc"));
-        // An ambiguous suffix among the dependencies is refused.
-        let error = resolve_dependency(&view, &user, "-q")
+        assert_eq!(found("abc"), None);
+        // A random part unique among the dependencies resolves although the store has more.
+        assert_eq!(found("solo").as_deref(), Some("p-solo"));
+        // Part of a random part, or an ending that crosses a hyphen, names no dependency.
+        for partial in ["sol", "olo", "twin-q", "-q", "o"] {
+            assert_eq!(found(partial), None, "{partial}");
+        }
+        // A random part shared by several dependencies is refused.
+        let error = resolve_dependency(&view, &user, "q")
             .unwrap_err()
             .to_string();
         assert!(error.contains("ambiguous dependency"), "{error}");

@@ -15,7 +15,7 @@ pub struct Filter {
     pub labels: BTreeSet<Label>,
     /// Literal, case-sensitive text in the title, the description or the ID. Unlike
     /// `axon list --search`, the ID is searched too, so an ID seen in the CLI's output finds its
-    /// Entity whole, by the suffix the CLI accepts or by any other part.
+    /// Entity whole, by the random part the CLI accepts or by any other part.
     pub query: String,
 }
 

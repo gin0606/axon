@@ -23,7 +23,7 @@ declarationはYAMLの一括宣言を指す。タイトルはtitle、本文はdes
 
 ## 構文とhelp
 
-各skillとreferenceは、そのskillが扱う操作の構文を書いている。正常系ではその構文で操作し、helpや`axon docs`を読まない。表記は、大文字の語（`ID`・`TEXT`・`FILE`など）が置き換える値、`[...]`が省略できる部分、`a|b`がどれか一つ、`...`が繰り返せる部分を表す。`ID`・`A`・`B`・`G`はEntity IDで、完全IDか一意なsuffixを渡せる（完全IDだけを受け付ける引数はその構文の箇所に書く）。hyphenで始まる値は、optionと解釈されないよう `-m='- 項目'`・`--title='-x'`・`-r='-x'`・`--search='-x'` のように`=`で続けて渡すか、本文なら `-F` で渡す。
+各skillとreferenceは、そのskillが扱う操作の構文を書いている。正常系ではその構文で操作し、helpや`axon docs`を読まない。表記は、大文字の語（`ID`・`TEXT`・`FILE`など）が置き換える値、`[...]`が省略できる部分、`a|b`がどれか一つ、`...`が繰り返せる部分を表す。`ID`・`A`・`B`・`G`はEntity IDで、完全IDかprefixを除いた乱数部全体を渡せる（完全IDだけを受け付ける引数はその構文の箇所に書く）。hyphenで始まる値は、optionと解釈されないよう `-m='- 項目'`・`--title='-x'`・`-r='-x'`・`--search='-x'` のように`=`で続けて渡すか、本文なら `-F` で渡す。
 
 helpを読むのは次の場合に限る。読むのは固定したbinaryの `axon COMMAND --help`（`axon note add --help`のようにsubcommandまで指定する）で、保存先を開かない。declarationの形式のエラーでは `axon docs declaration` を、エラーの診断が`axon docs`の手順を案内したときはそれも読む。
 

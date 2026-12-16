@@ -908,7 +908,7 @@ fn storage_check_reports_containment_and_completion_cycles() {
 }
 
 #[test]
-fn missing_dependencies_can_be_removed_by_unique_suffix() {
+fn missing_dependencies_can_be_removed_by_their_random_part() {
     // A dependency whose registration is missing (its file reverted) is a violation that
     // `dep rm` repairs although the target cannot be resolved as an Entity.
     let f = Fixture::new();
@@ -922,41 +922,54 @@ fn missing_dependencies_can_be_removed_by_unique_suffix() {
     let error = failure(f.run(&["storage", "check"]));
     assert!(error.contains("unknown dependency"), "{error}");
     assert!(failure(f.run(&["dep", "add", &user, "--needs", &dep])).contains("no such Entity"));
-    // Among the Entity's own dependencies a unique suffix resolves; an ambiguous one is
-    // refused without a record; a complete ID of another Entity resolves to that Entity.
     f.publish(vec![
-        registration(&f.records(), "t-twin-ab"),
-        registration(&f.records(), "t-other-ab"),
+        registration(&f.records(), "t-one-ab"),
+        registration(&f.records(), "u-one-ab"),
+        registration(&f.records(), "cd"),
     ]);
-    f.ok(&["dep", "add", &user, "--needs", "t-twin-ab"]);
-    f.publish(vec![registration(&f.records(), "t-gone-ab")]);
-    f.ok(&["dep", "add", &user, "--needs", "t-gone-ab"]);
-    for relative in record_paths_of(&f.0, "t-gone-ab") {
+    f.ok(&["dep", "add", &user, "--needs", "t-one-ab"]);
+    f.ok(&["dep", "add", &user, "--needs", "u-one-ab"]);
+    f.publish(vec![registration(&f.records(), "t-gone-cd")]);
+    f.ok(&["dep", "add", &user, "--needs", "t-gone-cd"]);
+    for relative in record_paths_of(&f.0, "t-gone-cd") {
         fs::remove_file(f.records_dir().join(relative)).unwrap();
     }
     let files = f.record_files();
+    // A random part shared by dependencies is refused; part of a random part, or an ending
+    // that crosses a hyphen, names neither a dependency nor an Entity. None is recorded.
     assert!(failure(f.run(&["dep", "rm", &user, "--needs", "ab"])).contains("ambiguous"));
+    let random = random_part(&dep);
+    for partial in [&random[..4], &random[4..], "gone-cd", "d"] {
+        let error = failure(f.run(&["dep", "rm", &user, "--needs", partial]));
+        assert!(
+            error.contains(&format!("no such Entity: {partial}")),
+            "{partial}: {error}"
+        );
+    }
     assert_eq!(f.record_files(), files);
+    // A complete ID of another Entity resolves to that Entity, ahead of the random part of a
+    // dependency.
     assert!(
-        f.ok(&["dep", "rm", &user, "--needs", "other-ab"])
+        f.ok(&["dep", "rm", &user, "--needs", "cd"])
             .contains("already absent")
     );
     assert_eq!(f.record_files(), files);
-    f.ok(&["dep", "rm", &user, "--needs", "gone-ab"]);
-    f.ok(&["dep", "rm", &user, "--needs", &dep[dep.len() - 5..]]);
-    f.ok(&["dep", "rm", &user, "--needs", "t-twin-ab"]);
+    // A missing dependency is removed by its random part or by its complete ID.
+    f.ok(&["dep", "rm", &user, "--needs", random]);
+    f.ok(&["dep", "rm", &user, "--needs", "t-gone-cd"]);
+    f.ok(&["dep", "rm", &user, "--needs", "u-one-ab"]);
     assert!(f.run(&["storage", "check"]).status.success());
     // The show of an Entity waiting for a missing dependency names it without a row.
-    f.ok(&["dep", "add", &user, "--needs", "t-twin-ab"]);
-    for relative in record_paths_of(&f.0, "t-twin-ab") {
+    for relative in record_paths_of(&f.0, "t-one-ab") {
         fs::remove_file(f.records_dir().join(relative)).unwrap();
     }
     let show = f.ok(&["show", &user]);
     assert!(
-        show.contains("Dependency must complete: t-twin-ab  (missing)"),
+        show.contains("Dependency must complete: t-one-ab  (missing)"),
         "{show}"
     );
-    f.ok(&["dep", "rm", &user, "--needs", "t-twin-ab"]);
+    f.ok(&["dep", "rm", &user, "--needs", "t-one-ab"]);
+    assert!(f.run(&["storage", "check"]).status.success());
 }
 
 #[test]
@@ -1032,7 +1045,7 @@ fn entities_with_only_notes_resolve_by_their_random_part() {
     let id = f.accepted("noted");
     f.ok(&["note", "add", &id, "-m", "kept"]);
     remove_all_but_notes(&f, &id);
-    let random = id.rsplit('-').next().unwrap();
+    let random = random_part(&id);
     assert!(f.ok(&["note", "list", random]).contains("kept"));
     // An Entity with the same random part makes the random part ambiguous; the candidates
     // are listed in ID order whichever of them holds only Notes.

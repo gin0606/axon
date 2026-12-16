@@ -399,10 +399,11 @@ fn an_id_from_the_cli_finds_its_row_with_status_before_the_id(cx: &mut TestAppCo
         }
     });
 
-    // The suffix the CLI accepts finds the Entity although its title and text do not hold it.
-    let suffix = plan.invite.as_ref().rsplit_once('-').unwrap().1.to_owned();
+    // The random part the CLI accepts finds the Entity although its title and text do not
+    // hold it.
+    let random = plan.invite.as_ref().rsplit_once('-').unwrap().1.to_owned();
     click(handle, "search", cx);
-    with_window(handle, cx, |window, cx| window.input(&suffix, cx));
+    with_window(handle, cx, |window, cx| window.input(&random, cx));
     click(handle, "layout-flat", cx);
     assert_eq!(rows(&app, cx), [("案内を送る".into(), 0, true)]);
 }

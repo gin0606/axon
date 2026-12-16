@@ -2,9 +2,10 @@ Axon concepts
 
 An Entity is an Issue or a Group. Both share one lifecycle and one ID namespace.
 Generated IDs have a management-root prefix and eight random characters; older
-six-character IDs stay valid. A unique suffix works wherever a command takes an
-Entity ID. Note IDs are complete record IDs (the BLAKE3 hash of the record); they
-do not indicate priority or order.
+six-character IDs stay valid. Wherever a command takes an Entity ID, the complete
+ID or its whole random part (what follows the last hyphen) works; a shorter part
+of an ID names no Entity. Note IDs are complete record IDs (the BLAKE3 hash of the
+record); they do not indicate priority or order.
 
 Lifecycle
   capture -> Undecided -> accept -> NotStarted -> start -> InProgress -> complete -> Completed

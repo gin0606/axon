@@ -279,6 +279,10 @@ fn context() -> Context {
         recorder: None,
     }
 }
+/// The random part of a generated ID: what follows its last hyphen.
+fn random_part(id: &str) -> &str {
+    id.rsplit('-').next().unwrap()
+}
 fn eid(value: &str) -> EntityId {
     value.to_string().try_into().unwrap()
 }

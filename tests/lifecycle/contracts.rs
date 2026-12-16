@@ -3,9 +3,6 @@ use super::*;
 fn created(text: &str) -> &str {
     text.split_whitespace().next().unwrap()
 }
-fn suffix(id: &str) -> &str {
-    id.rsplit('-').next().unwrap()
-}
 fn snapshot(f: &Fixture) -> Store {
     f.records()
 }
@@ -16,7 +13,7 @@ fn seed(f: &Fixture, id: &str) {
 }
 
 #[test]
-fn short_ids_and_suffixes_work_across_mutations() {
+fn random_parts_resolve_across_mutations_and_shorter_parts_resolve_nowhere() {
     let f = Fixture::new();
     f.ok(&["init", "project"]);
     let group = f.ok(&[
@@ -26,9 +23,9 @@ fn short_ids_and_suffixes_work_across_mutations() {
     let dep = f.accepted("Prerequisite");
     for id in [group, &dep] {
         assert!(id.starts_with("project-"));
-        assert_eq!(suffix(id).len(), 8);
+        assert_eq!(random_part(id).len(), 8);
         assert!(
-            suffix(id)
+            random_part(id)
                 .bytes()
                 .all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
         );
@@ -40,9 +37,9 @@ fn short_ids_and_suffixes_work_across_mutations() {
         "--title",
         "Work",
         "--parent",
-        suffix(group),
+        random_part(group),
         "--needs",
-        suffix(&dep),
+        random_part(&dep),
         "--command",
         "echo should-not-run > observed",
         "--description",
@@ -50,11 +47,11 @@ fn short_ids_and_suffixes_work_across_mutations() {
     ]);
     assert!(issue.contains("Created  Issue  Undecided  Work"));
     let id = created(&issue);
-    let short = suffix(id);
+    let short = random_part(id);
     assert!(f.ok(&["show", short]).starts_with(id));
     f.ok(&["accept", short]);
-    f.ok(&["start", suffix(&dep)]);
-    f.ok(&["complete", suffix(&dep)]);
+    f.ok(&["start", random_part(&dep)]);
+    f.ok(&["complete", random_part(&dep)]);
     f.ok(&[
         "write",
         short,
@@ -64,9 +61,9 @@ fn short_ids_and_suffixes_work_across_mutations() {
         "Updated body",
     ]);
     f.ok(&["parent", "unset", short]);
-    f.ok(&["parent", "set", short, "--parent", suffix(group)]);
-    f.ok(&["dep", "rm", short, "--needs", suffix(&dep)]);
-    f.ok(&["dep", "add", short, "--needs", suffix(&dep)]);
+    f.ok(&["parent", "set", short, "--parent", random_part(group)]);
+    f.ok(&["dep", "rm", short, "--needs", random_part(&dep)]);
+    f.ok(&["dep", "add", short, "--needs", random_part(&dep)]);
     f.ok(&["condition", "unset", short]);
     f.ok(&[
         "condition",
@@ -110,22 +107,59 @@ fn short_ids_and_suffixes_work_across_mutations() {
     f.ok(&["start", "1111zz"]);
     assert_eq!(f.current("project-0000zz").lifecycle, Lifecycle::NotStarted);
     assert_eq!(f.current("project-1111zz").lifecycle, Lifecycle::InProgress);
+    // Only a complete ID or a whole random part resolves. One character, the start or the
+    // end of a random part, and an ending that crosses a hyphen, also one that starts after a
+    // hyphen of the prefix, name no Entity, whether read, exported, changed or given as a
+    // parent or a dependency, and nothing is recorded.
+    seed(&f, "my-proj-2222zz");
     let before = snapshot(&f);
-    let error = failure(f.run(&["start", "zz"]));
-    assert!(error.starts_with("Error: zz start:"));
+    let crossing = &id[id.len() - short.len() - 3..];
+    for partial in [
+        &short[short.len() - 1..],
+        &short[..4],
+        &short[4..],
+        crossing,
+        "proj-2222zz",
+    ] {
+        for args in [
+            vec!["show", partial],
+            vec!["note", "list", partial],
+            vec!["export", partial],
+            vec!["reopen", partial],
+            vec!["parent", "set", &dep, "--parent", partial],
+            vec!["dep", "add", &dep, "--needs", partial],
+            vec![
+                "capture", "--label", "chore", "--title", "x", "--parent", partial,
+            ],
+            vec![
+                "capture", "--label", "chore", "--title", "x", "--needs", partial,
+            ],
+        ] {
+            let error = failure(f.run(&args));
+            assert!(
+                error.contains(&format!("no such Entity: {partial}")),
+                "{args:?}: {error}"
+            );
+        }
+    }
+    assert_eq!(snapshot(&f), before);
+    // A random part that IDs with different prefixes share is refused, naming them all.
+    seed(&f, "other-0000zz");
+    let before = snapshot(&f);
+    let error = failure(f.run(&["start", "0000zz"]));
+    assert!(error.starts_with("Error: 0000zz start:"), "{error}");
     assert!(
-        error.contains("ambiguous")
-            && error.contains("project-0000zz")
-            && error.contains("project-1111zz")
+        error.contains("ambiguous Entity ID 0000zz: other-0000zz, project-0000zz"),
+        "{error}"
     );
     assert_eq!(snapshot(&f), before);
-    // A complete ID resolves to itself even when a longer ID ends with it.
-    seed(&f, "other-project-0000zz");
+    // A complete ID resolves to itself even when it is also the random part of another ID.
+    seed(&f, "1111zz");
+    assert!(f.ok(&["show", "1111zz"]).starts_with("1111zz "));
     assert!(
         f.ok(&["show", "project-0000zz"])
             .starts_with("project-0000zz ")
     );
-    assert!(failure(f.run(&["show", "0000zz"])).contains("ambiguous"));
 }
 
 #[test]
@@ -824,7 +858,7 @@ fn a_default_prefix_lowercases_the_management_root_directory_name() {
     assert!(
         success(
             command(&directory)
-                .args(["show", suffix(&id)])
+                .args(["show", random_part(&id)])
                 .output()
                 .unwrap()
         )
@@ -3227,13 +3261,6 @@ fn rejected_hyphen_values_get_a_tip_whose_forms_pass_them() {
     let f = Fixture::new();
     f.init();
     let id = f.accepted("work");
-    // An ID suffix starting with a hyphen is a positional value written before another, unless
-    // Clap reads it as the short flags `-h` or `-r`.
-    let labeled = std::iter::repeat_with(|| f.accepted("labeled"))
-        .find(|labeled| !labeled.contains("-h") && !labeled.contains("-r"))
-        .unwrap();
-    let hyphen_suffix = format!("-{}", suffix(&labeled));
-    let hyphen_suffix = hyphen_suffix.as_str();
     let before = f.records();
     let id = id.as_str();
     // Clap rejects an argument starting with a hyphen and suggests no flag for it: the tip
@@ -3250,7 +3277,7 @@ fn rejected_hyphen_values_get_a_tip_whose_forms_pass_them() {
         vec!["list", "--search", "-x"],
         vec!["note", "search", "-x"],
         vec!["note", "add", id, "--", "- a"],
-        vec!["label", "set", hyphen_suffix, "bug"],
+        vec!["label", "set", "-x", "bug"],
         vec!["label", "set", id, "--bogus"],
         vec!["show", id, "--", "-x"],
         vec!["note", "-x", "add", id],
@@ -3330,7 +3357,6 @@ fn rejected_hyphen_values_get_a_tip_whose_forms_pass_them() {
     assert!(f.ok(&["note", "show", id, &file]).contains("\n--text\n"));
     assert!(f.ok(&["note", "search", "--", "-h"]).contains(&flag));
     f.ok(&["list", "--search=-x"]);
-    f.ok(&["label", "set", "--", hyphen_suffix, "bug"]);
     f.ok(&["start", id, "--reason=-x"]);
     assert!(f.ok(&["log", id]).contains("Reason: -x"));
     f.ok(&["write", id, "--title=--"]);

@@ -10,7 +10,7 @@
 
 ## 対象範囲と編集集合
 
-`axon export ID...` は一つ以上の ID を受け取り、Group ならその Group と全子孫、Issue ならその Issue を選ぶ。引数の ID は他のコマンドと同じく完全 ID または一意な suffix を受け付けるが、declaration 内の `id` と参照は完全 ID だけを使い、suffix は未解決として拒否する。複数指定は和集合とし、重複は除く。`Completed`・`Cancelled` の子孫も含める。lifecycle が読み取り専用で見えるため固定済みと分かり、除外すると「載せていないので触らない」と「終了済み」がファイル上で区別できないためである。保存先全体を一括で取得する selector は設けない。
+`axon export ID...` は一つ以上の ID を受け取り、Group ならその Group と全子孫、Issue ならその Issue を選ぶ。引数の ID は他のコマンドと同じく完全 ID または prefix を除いたランダム部全体を受け付けるが、declaration 内の `id` と参照は完全 ID だけを使い、ランダム部などそれ以外の形は未解決として拒否する。複数指定は和集合とし、重複は除く。`Completed`・`Cancelled` の子孫も含める。lifecycle が読み取り専用で見えるため固定済みと分かり、除外すると「載せていないので触らない」と「終了済み」がファイル上で区別できないためである。保存先全体を一括で取得する selector は設けない。
 
 declaration の `issues` と `groups` に載っている Entity だけが編集集合である。載っていない Entity は変更しない。編集集合を広げるには対象を足して再度`axon export`する。既存 Entity の record を手で書き足しても `base` は計算できず、`base` が null の record は新規 Entity とみなされて既存 ID との衝突が競合になる。ファイルから Entity を消すことは、削除、取りやめ、所属解除、依存解除のいずれも意味しない。Group から外すには record に `parent: null` を宣言し、作業自体をやめるには通常の`axon cancel`を使う。編集集合の各 Entity については、title、description、label、親、outgoing dependency を完全に宣言する。親の不在は `parent: null`、outgoing dependency の不在は `needs: []` で表す。
 

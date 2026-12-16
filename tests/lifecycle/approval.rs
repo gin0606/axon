@@ -869,9 +869,9 @@ fn allow_refuses_what_it_cannot_approve_as_checked() {
     let other = clone_of(&origin);
     let approvals = other.0.join(".git/axon-condition-approvals");
     let command = planted("task.marker");
-    // A suffix is not resolved.
-    let suffix = &task[task.len() - 6..];
-    let refused = failure(other.run(&["condition", "allow", suffix]));
+    // Part of an ID is not resolved.
+    let part = &task[task.len() - 6..];
+    let refused = failure(other.run(&["condition", "allow", part]));
     assert!(
         refused.contains("condition allow takes only a complete ID"),
         "{refused}"
@@ -985,20 +985,43 @@ fn unapproved_needs_readable_approvals_even_without_conditions() {
 }
 
 #[test]
-fn allow_refuses_an_id_that_also_ends_another_id() {
+fn allow_refuses_an_id_that_is_also_the_random_part_of_another_id() {
     let f = Fixture::new();
     f.ok(&["init", "my-proj"]);
     let mine = f.accepted("mine");
     f.ok(&["condition", "set", &mine, "--command", "exit 0"]);
-    // Someone else's Entity whose complete ID is the end of mine, as a record could bring.
-    let theirs = mine.strip_prefix("my-").unwrap().to_owned();
-    f.publish(vec![registration(&f.records(), &theirs)]);
-    let refused = failure(f.run(&["condition", "allow", &theirs]));
+    // The random part resolves elsewhere, but here only the complete ID is taken.
+    let random = random_part(&mine).to_owned();
+    let refused = failure(f.run(&["condition", "allow", &random]));
     assert!(
-        refused.contains(&format!("{theirs} is also the end of {mine}")),
+        refused.contains("condition allow takes only a complete ID"),
         "{refused}"
     );
-    // The longer ID is not the end of anything else and is approved.
+    // Someone else's Entity whose complete ID is the end of mine, as a record could bring:
+    // neither ID is the random part of the other, so either is approved by its complete ID.
+    let tail = mine.strip_prefix("my-").unwrap().to_owned();
+    f.publish(vec![registration(&f.records(), &tail)]);
+    f.ok(&["condition", "set", &tail, "--command", "exit 0"]);
+    for id in [&tail, &mine] {
+        assert!(
+            f.ok(&["condition", "allow", id])
+                .contains("Condition already allowed")
+        );
+    }
+    // An ID without a hyphen has no random part, so it matches only itself.
+    f.publish(vec![registration(&f.records(), "solo")]);
+    f.ok(&["condition", "set", "solo", "--command", "exit 0"]);
+    assert!(
+        f.ok(&["condition", "allow", "solo"])
+            .contains("Condition already allowed")
+    );
+    // An Entity whose complete ID is the random part of mine: that ID may be meant as mine.
+    f.publish(vec![registration(&f.records(), &random)]);
+    let refused = failure(f.run(&["condition", "allow", &random]));
+    assert!(
+        refused.contains(&format!("{random} is also the random part of {mine}")),
+        "{refused}"
+    );
     assert!(
         f.ok(&["condition", "allow", &mine])
             .contains("Condition already allowed")
