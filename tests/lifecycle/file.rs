@@ -13,6 +13,16 @@ fn record_paths_of(root: &Path, entity: &str) -> Vec<PathBuf> {
         })
         .collect()
 }
+/// Removes every record file of `entity` but its Notes, leaving an Entity with only Notes.
+fn remove_all_but_notes(f: &Fixture, entity: &str) {
+    for relative in record_paths_of(&f.0, entity) {
+        let path = f.records_dir().join(&relative);
+        let bytes = fs::read(&path).unwrap();
+        if !bytes.windows(15).any(|w| w == br#""record":"note""#) {
+            fs::remove_file(&path).unwrap();
+        }
+    }
+}
 /// A copy of the store in another fixture, as a checkout of the same commit would leave it.
 fn copy_store(from: &Fixture) -> Fixture {
     let copy = Fixture::new();
@@ -1002,13 +1012,7 @@ fn storage_check_reports_gaps_and_notes_without_entity_records() {
     assert!(String::from_utf8_lossy(&list.stderr).contains("missing records"));
     f.ok(&["start", &id]);
     // Notes of an Entity without any other record are kept and reported as information.
-    for relative in record_paths_of(&f.0, &id) {
-        let path = f.records_dir().join(&relative);
-        let bytes = fs::read(&path).unwrap();
-        if !bytes.windows(15).any(|w| w == br#""record":"note""#) {
-            fs::remove_file(&path).unwrap();
-        }
-    }
+    remove_all_but_notes(&f, &id);
     let check = f.run(&["storage", "check"]);
     assert!(check.status.success());
     assert!(
@@ -1019,6 +1023,26 @@ fn storage_check_reports_gaps_and_notes_without_entity_records() {
     assert!(failure(f.run(&["show", &id])).contains("missing Entity"));
     assert!(f.ok(&["note", "list", &id]).contains("kept"));
     assert!(failure(f.run(&["note", "add", &id, "-m", "rejected"])).contains("missing Entity"));
+}
+
+#[test]
+fn entities_with_only_notes_resolve_by_their_random_part() {
+    let f = Fixture::new();
+    f.init();
+    let id = f.accepted("noted");
+    f.ok(&["note", "add", &id, "-m", "kept"]);
+    remove_all_but_notes(&f, &id);
+    let random = id.rsplit('-').next().unwrap();
+    assert!(f.ok(&["note", "list", random]).contains("kept"));
+    // An Entity with the same random part makes the random part ambiguous; the candidates
+    // are listed in ID order whichever of them holds only Notes.
+    let other = format!("z-{random}");
+    f.publish(vec![registration(&f.records(), &other)]);
+    let error = failure(f.run(&["note", "list", random]));
+    assert!(
+        error.contains(&format!("ambiguous Entity ID {random}: {id}, {other}")),
+        "{error}"
+    );
 }
 
 #[test]
