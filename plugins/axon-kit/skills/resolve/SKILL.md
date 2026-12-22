@@ -5,7 +5,7 @@ description: Axonの保存先の衝突と構造の違反を`axon storage check`�
 
 # 衝突と違反の解決
 
-`axon-kit:conventions` を使い、指定されたbinaryと保存先を固定する。Git統合時にAxonは呼ばれず、統合の結果は次の読取で衝突・違反・記録の欠け（gap）・破損として現れる。境界は [保存先と復旧](../conventions/references/storage.md) を読む。採るheadと修復の効果は呼出し側の判断または合意済みの効果から決め、意味上の選択が未確定なら候補を返す。
+`axon-kit:conventions` に従う。Git統合時にAxonは呼ばれず、統合の結果は次の読取で衝突・違反・記録の欠け（gap）・破損として現れる。境界は [保存先と復旧](../conventions/references/storage.md) を読む。採るheadと修復の効果は呼出し側の判断または合意済みの効果から決め、意味上の選択が未確定なら候補を返す。
 
 1. `axon storage check` を単独で実行し、終了コードと種類ごとの行を読む。破損があれば記録からの導出は行われず全操作が止まる。報告されたpathと理由、`Hint:` の案内を返し、fileの復元（Gitの履歴からの取り出し、改行変換の解消）は呼出し側の権限で行う。gapだけなら終了0の情報で、操作は続けられる。headerのformatがbinaryより新しいという診断（`is newer than axon <version> reads`）なら、fileを戻さずにaxonの更新が要ることを返す。Git indexで `.axon/` の下のpathがunmergedと報告されたら、診断が示すworktreeでそのpathのGitでの解決とstageが要ることを返す。`.axon/header.json` のGitでの衝突は、両側のstore IDが違えば別々の`axon init`で作ったstoreどうしの統合で、一つの保存先にはできないことも返す。store ID・format・prefixが同じで整形（改行・空白）だけが違うなら同じheaderで、どちらの側を採っても読めることを返す。整形済みのheaderを読めない変更前のbinaryと共有するなら、`axon init`が書いたままの側（末尾のLFまで1行）をGitで採る必要があることも返す。
 2. 衝突中のEntityがあれば、`axon resolve` と `axon note add` 以外の変更は拒否される。`axon resolve [ID]` で各headの記録ID・操作・lifecycle・種類・label・タイトルを読み、両側の経緯は `axon log ID` と `axon note list ID`、headの本文や関係の値は確定した保存先の記録file `.axon/records/<記録IDの先頭2文字>/<記録ID>` の `after` を読んで確かめる（fileは編集しない）。解決はheadの一つの現在値全体を採り、項目ごとの合成はできない。`parent missing; likely newer` の付いたheadはgapによる偽の衝突の新しい側である可能性が高いが、この印や日時だけで採る側を決めない。欠けた記録fileをGitの履歴から戻せる場合は、解決せずに衝突が消えることがあるので、その選択肢も返す。

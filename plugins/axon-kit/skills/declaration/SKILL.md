@@ -5,7 +5,7 @@ description: Axonのdeclarationを`axon export`し、`axon import prepare`・`ax
 
 # Declarationを取得・検査・反映する
 
-`axon-kit:conventions` に従い、呼び出し側が指定したbinaryと管理rootを固定する。構文と形式はこのskillに従う。非対応なら共通契約に従ってversion・試した構文・対象を返し、別binaryへの切替、記録fileやheaderの直接編集、逐次の通常CLIによる代用をしない。
+`axon-kit:conventions` に従う。非対応でも逐次の通常CLIによる代用をしない。
 
 | 操作 | 構文 |
 | --- | --- |

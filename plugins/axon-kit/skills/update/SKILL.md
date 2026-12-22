@@ -5,7 +5,7 @@ description: Axonの対象と変更内容が確定したEntityに、状態・種
 
 # 既存Entityを更新する
 
-`axon-kit:conventions` を使い、共通契約で選択したbinary・対象rootを維持する。渡されたreasonの付与と保存確認は [保存操作](../conventions/references/mutations.md) に従う。与えられた判断に対応する次の操作を使う。`axon condition unapproved|allow`以外は `-r REASON` を受け付ける。
+`axon-kit:conventions` に従う。渡されたreasonの付与と保存確認は [保存操作](../conventions/references/mutations.md) に従う。与えられた判断に対応する次の操作を使う。`axon condition unapproved|allow`以外は `-r REASON` を受け付ける。
 
 - lifecycle: `axon accept|withdraw|cancel|reconsider|reopen ID`
 - タイトルと本文: `axon write ID [--title TITLE] [-m TEXT|-F FILE]`（`--title`と本文の少なくとも一方。`-F -` はstdin。titleは一行で200文字以内）
