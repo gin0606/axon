@@ -2,17 +2,17 @@
 
 ## 初回実行前
 
-対象root・引数・payloadを固定する。kitは一律の事前の読み取りを求めない（[共通契約](../SKILL.md#必要な契約を読む)）。構造変更やterminal化では、影響を受ける親・子孫・直接dependentを調べる。別writerやGit/editor操作との未調整競合があれば先に直列化または分離する。
+構造変更やterminal化では、影響を受ける親・子孫・直接dependentを調べる。別writerやGit/editor操作との未調整競合があれば先に直列化または分離する。
 
-各mutationは単独のshell呼出しにし、その終了コードを個別確認する。後続commandの成功で失敗を隠さない。複数段階の状態・本文・関係変更は一つのtransactionではない。順序、各段階のpostconditionと適用済み範囲を保持する。
+各mutationは単独のshell呼出しにし、その終了コードを個別確認する。複数段階の状態・本文・関係変更は一つのtransactionではない。
 
-本文の `-m/--description` と `-F/--file`、Noteの `-m/--message` と `-F/--file` はそれぞれ排他で、`-F -` はstdin。file/stdinは初回mutation前に正確なUTF-8 bytesを独立snapshotへ保存しdigestを記録する。結果不明の間は保持し、元fileの後の編集を再試行へ混入させない。shellの補間で内容を変えない。
+本文の `-m/--description` と `-F/--file`、Noteの `-m/--message` と `-F/--file` はそれぞれ排他で、`-F -` はstdin。fileやstdinで渡した入力は結果不明の間も保持し、元fileの後の編集を再試行へ混入させない。shellの補間で内容を変えない。
 
 ## reasonを渡す
 
 `axon accept|withdraw|start|release|complete|cancel|reconsider|reopen`、`axon write`、`axon label set`、`axon parent set|unset`、`axon dep add|rm`、`axon condition set|unset`、`axon convert`、`axon resolve ID --head RECORD_ID`は任意の`-r REASON`（`--reason REASON`）を受け付ける。記録を作らない`axon condition allow`は受け付けない。呼び出し側から渡されたreasonを対応する操作に添え、渡されていなければ理由なしで操作する。kitでは理由を作ったり入力を要求したりしない。
 
-reasonは同値判定より先に検証される。一行で、空白だけの値・改行・制御文字・Unicodeの文字単位で500文字を超える値は拒否される。登録（採用済みを含む）とNote追加にはreason入力がなく、必要な情報はそれぞれの本文へ渡す。`axon import apply`とdeclarationも理由入力の対象外であり、reasonのために別の変更操作を追加しない。
+reasonは一行で、空白だけの値・改行・制御文字・Unicodeの文字単位で500文字を超える値は拒否される。登録（採用済みを含む）とNote追加にはreason入力がなく、必要な情報はそれぞれの本文へ渡す。`axon import apply`とdeclarationも理由入力の対象外であり、reasonのために別の変更操作を追加しない。
 
 ## 保存先と権限
 
@@ -22,7 +22,7 @@ reasonは同値判定より先に検証される。一行で、空白だけの�
 
 ## 成功とno-op
 
-終了コード0で、成功出力が対象と要求した作用を示していれば検証済みとする。作成・本文更新・Note追記などの成功通知は、固定した入力の保存を示すもので、入力全項目の出力は求めない。読み直すのは、成功出力に出ない波及（対象・祖先Groupの実効lifecycleなど）を報告や後続判断に使う場合、呼び出し側が保存値の照合を求める場合と、結果不明・出力失敗・想定と異なる出力の場合に限る。後者は下の復旧手順に従う。
+終了コード0で、成功出力が対象と要求した作用を示していれば検証済みとする。作成・本文更新・Note追記などの成功通知は、渡した入力の保存を示すもので、入力全項目の出力は求めない。読み直すのは、成功出力に出ない波及（対象・祖先Groupの実効lifecycleなど）を報告や後続判断に使う場合、呼び出し側が保存値の照合を求める場合と、結果不明・出力失敗・想定と異なる出力の場合に限る。後者は下の復旧手順に従う。
 
 `axon write`・`axon label set`の同値や同じparent/dependency/condition・種類の値は `No changes` の成功で履歴を増やさない（同じconditionの`axon condition set`は記録を作らないが、文字列を許可する。次の段落）。ただし終了したEntityへの`axon write`と`axon label set`は同値でも拒否される。同値lifecycleは拒否で、開始済みを新たな`axon start`成功と扱わない。作成とNote追記は非冪等で、再実行すると別IDになる。
 
@@ -32,9 +32,9 @@ reasonは同値判定より先に検証される。一行で、空白だけの�
 
 ## 失敗・部分適用・結果不明
 
-保存境界は操作により大文字の `Not applied:`・`Result unknown:` とも、小文字の `not applied: …`・`result unknown after publication …` とも表示される。`Applied:` と `not applied` を取り違えない。`Applied:` または `storage applied; output failed` は保存済み。出力失敗を未適用と解釈して作成・Noteを繰り返さない。`Not applied:` は示された保存段階の未適用で、前段の成功まで否定しない。記録fileのrename後の同期失敗など `Result unknown:` は成功でも未適用でもない。
+保存境界は操作により大文字の `Not applied:`・`Result unknown:` とも、小文字の `not applied: …`・`result unknown after publication …` とも表示される。`Applied:` または `storage applied; output failed` は保存済み。出力失敗を未適用と解釈して作成・Noteを繰り返さない。`Not applied:` は示された保存段階の未適用で、前段の成功まで否定しない。記録fileのrename後の同期失敗など `Result unknown:` は成功でも未適用でもない。
 
-元processの終了を確認し、同じ対象rootで現在値・記録を再読する。reasonを渡した操作は、固定した引数・payloadとlogから操作・reason両方の保存状況を照合し、未確認のまま再実行やNote追記をしない。`axon storage check` で保存先の検査も行う。現在値を同じ効果へ収束させる操作は、現在状態と反復契約が合う場合に限り原因を修正して再試行できる。ただし`--command`を含む操作と`axon condition allow`の再試行は許可を書くため、[共通契約](../SKILL.md#再浮上条件の許可をユーザー本人に確認する)に従ってユーザー本人の確認を経て行う。`axon condition allow`は記録を作らないので、この再読と`axon storage check`ではなく、`axon condition unapproved`で許可の状態を読む。lifecycleは対象状態とlogを照合し、別状態へ進んでいれば再送しない。追加操作の照合は [作成](creation.md) または `axon-kit:add-note` の事前集合・固定payloadの手順に従う。
+結果不明・出力失敗・想定と異なる出力では、元processの終了を確認し、同じ対象rootで現在値・記録を再読する。reasonを渡した操作は、渡した引数・payloadとlogから操作・reason両方の保存状況を照合し、未確認のまま再実行やNote追記をしない。`axon storage check` で保存先の検査も行う。現在値を同じ効果へ収束させる操作は、現在状態と反復契約が合う場合に限り原因を修正して再試行できる。ただし`--command`を含む操作と`axon condition allow`の再試行は許可を書くため、[共通契約](../SKILL.md#再浮上条件の許可をユーザー本人に確認する)に従ってユーザー本人の確認を経て行う。`axon condition allow`は記録を作らないので、この再読と`axon storage check`ではなく、`axon condition unapproved`で許可の状態を読む。lifecycleは対象状態とlogを照合し、別状態へ進んでいれば再送しない。追加操作の照合は [作成](creation.md) または `axon-kit:add-note` の事前集合・固定payloadの手順に従う。
 
 競合・一致候補複数・欠損した事前証拠などで結論できなければ不明として返し、payloadと観測を保持する。記録は追記専用で、結果不明のまま別の作用を重ねると適用済み範囲を確定できなくなるため、補償遷移、取消、rollback、別保存先へ作成で「修復」しない。
 

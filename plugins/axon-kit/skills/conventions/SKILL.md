@@ -5,23 +5,15 @@ description: Axonのlifecycle・情報モデルとCLI保存操作の共通契約
 
 # Axonの共通操作契約
 
-## 表記の読み方
-
-このkitと利用者側workflowでは、`axon start`のような`axon`付きのcode表記はAxonのコマンド、`Start`・`Release`のようなCamelCaseのcode表記は遷移概念、`InProgress`・`Completed`は状態を指す。遷移は動詞形（`Complete`）、状態は過去分詞形（`Completed`）で区別する。コマンドの一部である段階名（`prepare`・`check`・`apply`）、フラグ（`--details`）、引数名（`parent`・`needs`）を単独で指す場合もcode表記にする。
-
-code表記でない英単語はAxonの操作を指さない。field名、記録の名詞、他ツールの識別子などの場合がある。
-
-declarationはYAMLの一括宣言を指す。
-
 ## 対象環境を固定する
 
-呼び出し側が指定したrepositoryまたは管理rootで操作し、working directoryを以後の操作で維持する。操作が非対応でも、別の `axon` への切替や、記録file・header・条件の許可のfileの直接編集で操作を代替しない。実保存先の境界は [保存操作](references/mutations.md) に従う。
+呼び出し側が指定したrepositoryまたは管理rootで操作し、working directoryを以後の操作で維持する。操作が非対応でも、別の `axon` への切替や、記録file・header・条件の許可のfileの直接編集で操作を代替しない。
 
 `axon condition unapproved|allow`がない古い `axon` は他人が書いた条件を実行しうる。条件を評価する`axon proposals|tasks`と既定の`axon show`、条件の保存（`--command`）を初めて使う前に`axon condition unapproved`を実行する。subcommandがないと拒否されたらその旨を返し、これらの操作を行わず、状況の診断にも`--skip-conditions`を付ける。
 
 ## 構文とhelp
 
-各skillとreferenceは、そのskillが扱う操作の構文を書いている。正常系ではその構文で操作し、helpや`axon docs`を読まない。`ID`・`A`・`B`・`G`はEntity IDで、完全IDかprefixを除いた乱数部全体を渡せる（完全IDだけを受け付ける引数はその構文の箇所に書く）。hyphenで始まる値は、optionと解釈されないよう `-m='- 項目'`・`--title='-x'`・`-r='-x'`・`--search='-x'` のように`=`で続けて渡すか、本文なら `-F` で渡す。
+正常系ではkitに書かれた構文で操作し、helpや`axon docs`を読まない。`ID`・`A`・`B`・`G`はEntity IDで、完全IDかprefixを除いた乱数部全体を渡せる（完全IDだけを受け付ける引数はその構文の箇所に書く）。hyphenで始まる値は、optionと解釈されないよう `-m='- 項目'`・`--title='-x'`・`-r='-x'`・`--search='-x'` のように`=`で続けて渡すか、本文なら `-F` で渡す。
 
 helpを読むのは次の場合に限る。読むのは `axon COMMAND --help`（`axon note add --help`のようにsubcommandまで指定する）で、保存先を開かない。declarationの形式のエラーでは `axon docs declaration` を、エラーの診断が`axon docs`の手順を案内したときはそれも読む。
 
@@ -39,7 +31,7 @@ helpで確かめても操作が非対応なら、`axon --version`で読んだver
 
 対象、採用判断、作業選択、実装・review・commitの権限は呼び出し側workflowが与える。操作の前にいつ何を読むかも呼び出し側workflowが決め、kitは各読み取り手段で分かる範囲を [モデルと参照](references/model.md#読み取りで分かる範囲) で示す。ただし、各skillとreferenceが操作の前に明示的に求める確認・調査・保持（影響の調査、Groupの最終確認、結果不明に備えたID集合の保持など）は省かない。CLIが操作を受け付けることも権限の根拠ではない。方針への賛同だけでEntityの採用や実装の権限を得たと解釈しない。与えられた効果は重ねて確認せず実行できるが、意味を変える未確定な判断は呼び出し側へ返す。
 
-保存情報は `axon list`・`axon show ID --details --skip-conditions`・`axon log ID`・`axon note list ID` で調べ（構文は [モデルと参照](references/model.md#読む目的から入口を選ぶ)）、外部条件の評価が必要なときだけ `axon proposals|tasks` と既定の `axon show` を使う。`axon show` は `--skip-conditions` を付けない限り対象の状況に必要な条件を評価する（実行するのは許可された条件だけ）ため、操作前の現在値確認や本文の取得には `--skip-conditions` を付け、状況の診断（浮上していない候補や祖先を含む詰まっている理由）には付けない（上の、`axon condition unapproved|allow`がない場合を除く）。任意recorderは認証・lock・生存確認ではない。
+保存情報の確認や本文の取得は `axon list`・`axon show ID [--details] --skip-conditions`・`axon log ID`・`axon note list ID` で行い（構文は [モデルと参照](references/model.md#読む目的から入口を選ぶ)）、外部条件の評価が必要なとき（候補の取得や、浮上していない候補・祖先を含む詰まっている理由の診断）だけ `axon proposals|tasks` と `--skip-conditions` なしの `axon show` を使う（上の、`axon condition unapproved|allow`がない場合を除く。既定の `axon show` は対象の状況に必要な許可済み条件を評価する）。任意の記録者情報（actor・session）は認証・lock・生存確認ではない。
 
 要求した作用、完全ID、保存結果（適用済み・未適用・部分適用・不明）、最終状態と関係への影響を返す。保存結果の確認は [保存操作](references/mutations.md) に従い、確認のためだけの追加mutationはしない。
 
