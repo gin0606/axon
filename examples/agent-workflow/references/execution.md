@@ -8,9 +8,9 @@ Axonの操作は`axon-kit:conventions`と`axon-kit:work-state`、結果と申し
 
 `InProgress`のIssueは、今回の実行で開始したか、ユーザーまたは呼び出し元から前の作業者が終了したことと継続の指示が確認できる場合だけ再開する。
 
-## Axonの操作前後の確認
+## Axonの操作前の確認
 
-操作の前は、対象と変更内容がすでに手元にあれば読み直さず、不足する情報だけを取得する。axon-kitが操作ごとに明示的に求める確認・調査・保持（影響の調査、Groupの最終確認、結果不明に備えたID集合の保持など）は、これとは別に行う。操作後の確認は`axon-kit:conventions`の保存操作の「成功とno-op」に従う。
+操作の前は、対象と変更内容がすでに手元にあれば読み直さず、不足する情報だけを取得する。axon-kitが操作ごとに明示的に求める確認・調査（影響の調査、Groupの最終確認など）は、これとは別に行う。
 
 ## 検証とcommit
 
@@ -18,7 +18,7 @@ Axonの操作は`axon-kit:conventions`と`axon-kit:work-state`、結果と申し
 
 既定では、各Issueの実装と完了記録をまとめてcommitする。ユーザーの「commitしない」などの指示と、利用先のbranch・commit規約を優先し、Group配下にも引き継ぐ。
 
-commit前に差分とstage済みの内容を確認し、対象の変更だけを含める。Git管理された`.axon/`の対象記録も含め、空commitは作らない。メッセージは変更の目的が単独で伝わる内容にする。push・PR作成はこのworkflowに含まない。
+commit前に差分とstage済みの内容を確認し、対象の変更だけを含める。Git管理された`.axon/`の対象記録も含める。メッセージは変更の目的が単独で伝わる内容にする。push・PR作成はこのworkflowに含まない。
 
 commitやhookの失敗を無視せず、原因を解消して再検証する。解消できなければ次のIssueへ進まず、未commitの変更とAxonの状態を報告する。`axon complete`済みでも自動で巻き戻さない。
 

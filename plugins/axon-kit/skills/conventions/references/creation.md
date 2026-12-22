@@ -4,4 +4,4 @@
 
 登録後の種類の変換は `axon convert ID --kind issue|group` で、呼び出し側が種類を与えた場合だけ行う。保存値が`Undecided`・`NotStarted`のEntityだけに行え、子を持つGroupは変換できない（`InProgress`のIssueを`axon release`するかは呼び出し側の判断）。lifecycle・所属・dependency・文面・label・条件・Noteは変わらない。
 
-最初の作成前に`axon list`の完全ID集合と固定payloadを保持する。結果不明なら作成前集合になかったEntityを列挙し、固定した全入力とCreated記録を比較する。時刻、actor、同名だけで自分の操作と決めない。後続追加をすべて観測でき一致がなく未適用を立証できる場合に限り、同じpayloadで一度だけ再試行し、その結果も同じ手順で照合する。
+結果不明なら `axon list` と個別の `axon show ID --details --skip-conditions`・`axon log ID` から渡した全入力とCreated記録を照合する。時刻、actor、同名だけで自分の操作と決めない。全入力に一致する候補がなく未適用を立証できる場合に限り、同じpayloadで一度だけ再試行し、その結果も同じ手順で照合する。一致候補があっても今回分の新規作成と立証できない場合（同内容の既存Entityがある等）は適用済みとみなさず結果不明として返す。

@@ -27,7 +27,7 @@ description: Axonのdeclarationを`axon export`し、`axon import prepare`・`ax
 
 ## 形式
 
-schemaは `axon-declaration/v2`。古いschemaのfileは書き換えて変換せず、既存recordは`axon export`で取り直し、未登録のrecordは現在の形式とlabelで書き直す。parserはstrictで、未知のfield、mapping keyの重複、anchor・alias・merge key、独自tag、複数document、型の違うscalarを拒否する。数値・真偽値・nullに読める文字列（`n`・`yes`・`on`・`1.0`・`123`・`null`・`~`など）をtitle・key・descriptionに書くときは `'...'` で囲む（中の`'`は`''`と書く）。`"..."` の中では `\` がescapeとして解釈される。
+schemaは `axon-declaration/v2`。形式やschemaのエラーで書式を確認するときは `axon docs declaration` を読む。古いschemaのfileは書き換えて変換せず、既存recordは`axon export`で取り直し、未登録のrecordは現在の形式とlabelで書き直す。parserはstrictで、未知のfield、mapping keyの重複、anchor・alias・merge key、独自tag、複数document、型の違うscalarを拒否する。数値・真偽値・nullに読める文字列（`n`・`yes`・`on`・`1.0`・`123`・`null`・`~`など）をtitle・key・descriptionに書くときは `'...'` で囲む（中の`'`は`''`と書く）。`"..."` の中では `\` がescapeとして解釈される。
 
 - rootは `schema`・`groups`・`issues`・`references` の4 fieldを持ち、すべて必須で空のlistも `[]` と書く。Groupの下に子を入れ子で書かない。
 - `groups` と `issues` の各recordは `id`・`key`・`base`・`lifecycle`・`title`・`description`・`label`・`parent`・`needs` をすべて持つ。fieldの順と書式は`axon import prepare`がcanonicalな形に書き直す。kindは格納したlistで決まり、recordを `groups` と `issues` の間で移すとkindの書換えとして拒否される。
