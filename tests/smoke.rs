@@ -188,6 +188,9 @@ fn command(path: &Path) -> Command {
         "CLAUDECODE",
         "CLAUDE_CODE",
         "CLAUDE_CODE_SESSION_ID",
+        "ANTIGRAVITY_AGENT",
+        "ANTIGRAVITY_ROOT_CONVERSATION_ID",
+        "ANTIGRAVITY_CONVERSATION_ID",
         "AI_AGENT",
         "USER",
     ] {
@@ -1775,15 +1778,115 @@ fn non_utf8_recorder_environment_does_not_block_writes() {
     success(
         f.command()
             .env("CLAUDECODE", "1")
-            .env("CLAUDE_CODE_SESSION_ID", invalid)
+            .env("CLAUDE_CODE_SESSION_ID", &invalid)
             .args(["note", "add", id, "-m", "saved from claude code"])
             .output()
             .unwrap(),
     );
+    let invalid_ag_marker = success(
+        f.command()
+            .env("ANTIGRAVITY_AGENT", &invalid)
+            .env("ANTIGRAVITY_ROOT_CONVERSATION_ID", "ignored-root")
+            .env("ANTIGRAVITY_CONVERSATION_ID", "ignored-conv")
+            .args(["note", "add", id, "-m", "invalid antigravity marker"])
+            .output()
+            .unwrap(),
+    );
+    let invalid_ag_marker = invalid_ag_marker.split_whitespace().nth(2).unwrap();
+    let fallback_ag = success(
+        f.command()
+            .env("ANTIGRAVITY_AGENT", "1")
+            .env("ANTIGRAVITY_ROOT_CONVERSATION_ID", &invalid)
+            .env("ANTIGRAVITY_CONVERSATION_ID", "fallback-session")
+            .args(["note", "add", id, "-m", "antigravity fallback"])
+            .output()
+            .unwrap(),
+    );
+    let fallback_ag = fallback_ag.split_whitespace().nth(2).unwrap();
+    let empty_ag = success(
+        f.command()
+            .env("ANTIGRAVITY_AGENT", "1")
+            .env("ANTIGRAVITY_ROOT_CONVERSATION_ID", &invalid)
+            .env("ANTIGRAVITY_CONVERSATION_ID", &invalid)
+            .args(["note", "add", id, "-m", "antigravity empty data"])
+            .output()
+            .unwrap(),
+    );
+    let empty_ag = empty_ag.split_whitespace().nth(2).unwrap();
     assert!(f.ok(&["log", id, "--recorder-details"]).contains("—"));
     let notes = f.ok(&["note", "list", id, "--recorder-details"]);
     assert!(notes.contains("custom  data: {}"));
     assert!(notes.contains("claude-code  data: {}"));
+    let shown_invalid_marker = f.ok(&["note", "show", id, invalid_ag_marker, "--recorder-details"]);
+    assert!(shown_invalid_marker.contains("  —\n"));
+    assert!(!shown_invalid_marker.contains("ignored-root"));
+    assert!(!shown_invalid_marker.contains("ignored-conv"));
+    assert!(
+        f.ok(&["note", "show", id, fallback_ag, "--recorder-details"])
+            .contains(r#"  antigravity  data: {"session_id":"fallback-session"}"#)
+    );
+    assert!(
+        f.ok(&["note", "show", id, empty_ag, "--recorder-details"])
+            .contains("  antigravity  data: {}\n")
+    );
+}
+
+#[test]
+fn antigravity_session_is_recorded_and_prefers_root_conversation() {
+    let f = Fixture::new();
+    f.init();
+    for (root, conv, expected, hidden) in [
+        (
+            Some("root-session"),
+            "subagent-session",
+            r#"antigravity  data: {"session_id":"root-session"}"#,
+            Some("subagent-session"),
+        ),
+        (
+            None,
+            "direct-session",
+            r#"antigravity  data: {"session_id":"direct-session"}"#,
+            None,
+        ),
+    ] {
+        let run = |args: &[&str]| {
+            let mut command = f.command();
+            command
+                .env("ANTIGRAVITY_AGENT", "1")
+                .env("ANTIGRAVITY_CONVERSATION_ID", conv);
+            if let Some(root) = root {
+                command.env("ANTIGRAVITY_ROOT_CONVERSATION_ID", root);
+            }
+            success(command.args(args).output().unwrap())
+        };
+        let actor = run(&["actor"]);
+        assert_eq!(actor, format!("{expected}\n"));
+        let created = run(&[
+            "capture",
+            "--label",
+            "chore",
+            "--accept",
+            "--title",
+            "antigravity provenance",
+        ]);
+        let id = created.split_whitespace().next().unwrap();
+        run(&["start", id]);
+        run(&["note", "add", id, "-m", "with antigravity session"]);
+        let normal = f.ok(&["log", id]);
+        assert!(normal.contains("antigravity"));
+        assert!(!normal.contains("root-session"));
+        assert!(!normal.contains(conv));
+        let details = f.ok(&["log", id, "--recorder-details"]);
+        assert_eq!(details.matches(expected).count(), 2);
+        if let Some(hidden) = hidden {
+            assert!(!details.contains(hidden));
+        }
+        let notes = f.ok(&["note", "list", id, "--recorder-details"]);
+        assert!(notes.contains(expected));
+        if let Some(hidden) = hidden {
+            assert!(!notes.contains(hidden));
+        }
+    }
 }
 
 #[test]
@@ -1870,6 +1973,7 @@ fn recorder_help_is_available_without_a_store() {
     for args in [vec!["log", "--help"], vec!["note", "list", "--help"]] {
         assert!(f.ok(&args).contains("--recorder-details"));
     }
+    assert!(f.ok(&["actor", "--help"]).contains("Antigravity"));
     assert!(!f.0.join(".axon").exists());
 }
 
