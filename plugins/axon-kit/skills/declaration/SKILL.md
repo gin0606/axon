@@ -31,7 +31,7 @@ schemaは `axon-declaration/v2`。形式やschemaのエラーで書式を確認�
 
 - rootは `schema`・`groups`・`issues`・`references` の4 fieldを持ち、すべて必須で空のlistも `[]` と書く。Groupの下に子を入れ子で書かない。
 - `groups` と `issues` の各recordは `id`・`key`・`base`・`lifecycle`・`title`・`description`・`label`・`parent`・`needs` をすべて持つ。fieldの順と書式は`axon import prepare`がcanonicalな形に書き直す。kindは格納したlistで決まり、recordを `groups` と `issues` の間で移すとkindの書換えとして拒否される。
-- `id` は完全IDで、suffixは未解決として拒否される。`axon import prepare` 前の新規recordだけ `null` で、そのrecordは `base: null` と `key` を持つ。
+- `id` は完全IDだけを受け付ける。`axon import prepare` 前の新規recordだけ `null` で、そのrecordは `base: null` と `key` を持つ。
 - `key` はfile内だけの別名で、`^[a-z][a-z0-9-]{0,63}$` に一致し `groups`・`issues` を通じて一意。`axon export` 直後の既存recordは `key: null` で、既存recordに `key` を付けて別名で参照してもよい。
 - `lifecycle` は `undecided`・`not-started`・`in-progress`・`completed`・`cancelled` のどれか。
 - `title` は空・空白だけ・改行や制御文字を含む値・200文字を超える値を拒否する。`description` はMarkdownの本文で、`""` は本文なし。trim・正規化はされず、複数行は `|-`（末尾改行なし）か `|`（末尾改行一つ）のliteral blockで書ける。
