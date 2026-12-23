@@ -934,6 +934,7 @@ fn missing_dependencies_can_be_removed_by_their_random_part() {
     for relative in record_paths_of(&f.0, "t-gone-cd") {
         fs::remove_file(f.records_dir().join(relative)).unwrap();
     }
+    f.publish(vec![registration(&f.records(), "t-other-ef")]);
     let files = f.record_files();
     // A random part shared by dependencies is refused; part of a random part, or an ending
     // that crosses a hyphen, names neither a dependency nor an Entity. None is recorded.
@@ -952,6 +953,11 @@ fn missing_dependencies_can_be_removed_by_their_random_part() {
     assert!(
         f.ok(&["dep", "rm", &user, "--needs", "cd"])
             .contains("already absent")
+    );
+    // A random part that no dependency has resolves among all Entities.
+    assert!(
+        f.ok(&["dep", "rm", &user, "--needs", "ef"])
+            .contains("Dependency already absent: t-other-ef")
     );
     assert_eq!(f.record_files(), files);
     // A missing dependency is removed by its random part or by its complete ID.
