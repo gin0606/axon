@@ -1,7 +1,7 @@
 {
   "name": "axon-kit",
   "description": "Axonの情報モデルとCLI操作契約を提供する基本スキル集。Issue・Groupの登録、更新、状態変更、保存操作を実行・検証し、利用者のワークフローの基盤となる。",
-  "version": "0.4.0+plugin.e2f9fb29b950480a",
+  "version": "0.4.0+plugin.529559037d8b84f1",
   "author": {
     "name": "gin0606"
   },
