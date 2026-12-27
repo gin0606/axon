@@ -123,8 +123,47 @@ jobs:
             axon-gui-v${{ env.VERSION }}-${{ env.TARGET }}.zip
           if-no-files-found: error
 
+  build-linux:
+    needs: validate
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      # glibc の版に依存させないため、musl で静的リンクする。
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      - name: Build and check the binary
+        run: |
+          cargo build --locked --release --bin axon --target "$TARGET"
+          binary="$PWD/target/$TARGET/release/axon"
+          ldd "$binary" | grep -F "statically linked"
+          test "$("$binary" --version)" = "axon $VERSION"
+          trial=$(mktemp -d)
+          cd "$trial"
+          "$binary" init trial
+          "$binary" capture --label docs --title 'Write a guide' -m 'Explain installation and basic usage.'
+          "$binary" storage check
+      - name: Package the binary
+        run: |
+          # 最新版を releases/latest/download/ の固定 URL で取得できるよう、名前に version を入れない。
+          directory="axon-${TARGET}"
+          mkdir "$directory"
+          cp "target/$TARGET/release/axon" LICENSE "$directory/"
+          tar -czf "$directory.tar.gz" "$directory"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: axon-${{ env.TARGET }}
+          path: axon-${{ env.TARGET }}.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: [validate, build]
+    needs: [validate, build, build-linux]
     runs-on: ubuntu-24.04
     environment: release
     permissions:

@@ -6,6 +6,7 @@ tag="v${VERSION}"
 expected=(
   "axon-${tag}-aarch64-apple-darwin.tar.gz"
   "axon-gui-${tag}-aarch64-apple-darwin.zip"
+  "axon-x86_64-unknown-linux-musl.tar.gz"
 )
 
 # A failed API request must not be mistaken for an absent release.
@@ -19,7 +20,9 @@ esac
 
 if [ "$state" != published ]; then
   mkdir -p artifacts
-  gh run download "$GITHUB_RUN_ID" --name axon-aarch64-apple-darwin --dir artifacts
+  for target in aarch64-apple-darwin x86_64-unknown-linux-musl; do
+    gh run download "$GITHUB_RUN_ID" --name "axon-$target" --dir artifacts
+  done
   for name in "${expected[@]}"; do
     test -s "artifacts/$name"
   done

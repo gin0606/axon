@@ -1,10 +1,14 @@
 # 使い始める
 
-AxonはIssueとGroupを一つのlifecycleで管理します。以下はHomebrewで導入し、独立した保存先で登録から完了までを試す手順です。
+AxonはIssueとGroupを一つのlifecycleで管理します。以下は配布バイナリを導入し、独立した保存先で登録から完了までを試す手順です。
 
 ## インストールと対応環境
 
-配布バイナリはmacOS 15（Sequoia）以上のApple Siliconに対応します。[Homebrew](https://brew.sh)で導入でき、Rustは不要です。LinuxとWSL2はソースビルドでの未検証のbest effort、native Windowsは非対応です。
+配布バイナリはmacOS 15（Sequoia）以上のApple Siliconと、x86_64のLinuxに対応し、Rustは不要です。LinuxとWSL2はbest effort（WSL2は未検証）、native Windowsは非対応です。
+
+### macOS
+
+[Homebrew](https://brew.sh)で導入します。
 
 ```sh
 brew install gin0606/tap/axon
@@ -23,6 +27,16 @@ brew upgrade gin0606/tap/axon
 brew install --cask gin0606/tap/axon-gui
 ```
 
+### Linux
+
+静的リンクしたCLIの最新版を [GitHub Releases](https://github.com/gin0606/axon/releases) から `~/.local/bin` に導入します。`~/.local/bin` を `PATH` に含めてください。更新するときは、同じ手順をもう一度実行します。デスクトップアプリはLinux向けに配布していません。
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/gin0606/axon/releases/latest/download/axon-x86_64-unknown-linux-musl.tar.gz |
+  tar -xz -C ~/.local/bin --strip-components=1 axon-x86_64-unknown-linux-musl/axon
+```
+
 ### 開発者向けのソースビルド
 
 Rustの版は `rust-toolchain.toml` で固定しており、rustupを使っていればcheckout内でこの版が使われます。詳しくは [検証方針](../development/verification.md) を参照してください。
@@ -37,7 +51,7 @@ Cargoの実行ファイルの保存先（通常は `~/.cargo/bin`）を `PATH` �
 
 ## 独立した保存先で試す
 
-Homebrewで導入した実行ファイルを固定し、一時ディレクトリで試します。
+導入した実行ファイルを固定し、一時ディレクトリで試します。Linuxでは `AXON_BIN` に `$HOME/.local/bin/axon` を指定します。
 
 ```sh
 AXON_BIN="$(brew --prefix gin0606/tap/axon)/bin/axon"
