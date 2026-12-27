@@ -57,7 +57,17 @@ The desktop app (`Axon.app`), which browses the records and is opened by `axon g
 brew install --cask gin0606/tap/axon-gui
 ```
 
-Rust is not required. For the Rust version required for development or building from source, see [Getting started](docs/guide/getting-started.md#開発者向けのソースビルド). Linux and WSL2 remain unverified, best-effort environments; native Windows is not supported.
+On x86_64 Linux, install the latest statically linked CLI from [GitHub Releases](https://github.com/gin0606/axon/releases) into `~/.local/bin`, which must be on your `PATH`:
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/gin0606/axon/releases/latest/download/axon-x86_64-unknown-linux-musl.tar.gz |
+  tar -xz -C ~/.local/bin --strip-components=1 axon-x86_64-unknown-linux-musl/axon
+```
+
+To update, run the same commands again. The desktop app is not distributed for Linux.
+
+Rust is not required. For the Rust version required for development or building from source, see [Getting started](docs/guide/getting-started.md#開発者向けのソースビルド). Linux and WSL2 are best-effort environments, and WSL2 is unverified; native Windows is not supported.
 
 ## Quick start
 

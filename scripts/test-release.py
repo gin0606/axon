@@ -116,16 +116,20 @@ if " ".join(args[:2]) == os.environ["FAIL"]:
     sys.exit(1)
 if args[0] == "api":
     print(os.environ["STATE"])
+elif args[:2] == ["run", "download"]:
+    names = {
+        "axon-aarch64-apple-darwin": [
+            "axon-v0.1.0-aarch64-apple-darwin.tar.gz", "axon-gui-v0.1.0-aarch64-apple-darwin.zip"],
+        "axon-x86_64-unknown-linux-musl": ["axon-x86_64-unknown-linux-musl.tar.gz"],
+    }[args[args.index("--name") + 1]]
+    for name in names:
+        pathlib.Path(args[args.index("--dir") + 1], name).write_bytes(b"rebuilt bytes")
 elif args[:2] == ["release", "download"]:
     name = args[args.index("--pattern") + 1]
     directory = args[args.index("--dir") + 1]
     pathlib.Path(directory, name).write_bytes(b"published bytes")
 ''')
         gh.chmod(0o755)
-        artifacts = self.root / "artifacts"
-        artifacts.mkdir()
-        (artifacts / "axon-v0.1.0-aarch64-apple-darwin.tar.gz").write_bytes(b"rebuilt bytes")
-        (artifacts / "axon-gui-v0.1.0-aarch64-apple-darwin.zip").write_bytes(b"rebuilt bytes")
         result = subprocess.run(
             ["bash", str(SCRIPTS / "publish-release.sh")], cwd=self.root,
             env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}",
@@ -139,7 +143,7 @@ elif args[:2] == ["release", "download"]:
     def test_published_assets_are_only_downloaded_on_retry(self):
         result, calls = self.publish("published")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([call[:2] for call in calls[1:]], [["release", "download"]] * 2)
+        self.assertEqual([call[:2] for call in calls[1:]], [["release", "download"]] * 3)
         release.write_formula("0.1.0", self.root / "published", self.root / "axon.rb")
         self.assertIn(hashlib.sha256(b"published bytes").hexdigest(), (self.root / "axon.rb").read_text())
         release.write_cask("0.1.0", self.root / "published", self.root / "axon-gui.rb")
@@ -159,9 +163,9 @@ elif args[:2] == ["release", "download"]:
         result, calls = self.publish("")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call[:2] for call in calls[1:]], [
-            ["release", "create"], ["run", "download"],
-            *[["release", "upload"]] * 2,
-            ["release", "edit"], *[["release", "download"]] * 2,
+            ["release", "create"], *[["run", "download"]] * 2,
+            *[["release", "upload"]] * 3,
+            ["release", "edit"], *[["release", "download"]] * 3,
         ])
 
 

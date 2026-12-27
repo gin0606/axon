@@ -57,7 +57,17 @@ brew upgrade gin0606/tap/axon
 brew install --cask gin0606/tap/axon-gui
 ```
 
-Rust の導入は不要です。開発やソースからのビルドに必要な Rust の version は [導入ガイド](docs/guide/getting-started.md#開発者向けのソースビルド) を参照してください。Linux と WSL2 は未検証のベストエフォート、ネイティブ Windows は非対応です。
+x86_64 の Linux では、静的リンクした CLI の最新版を [GitHub Releases](https://github.com/gin0606/axon/releases) から `~/.local/bin` に導入します。`~/.local/bin` を `PATH` に含めてください。
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/gin0606/axon/releases/latest/download/axon-x86_64-unknown-linux-musl.tar.gz |
+  tar -xz -C ~/.local/bin --strip-components=1 axon-x86_64-unknown-linux-musl/axon
+```
+
+更新するときは、同じ手順をもう一度実行します。デスクトップアプリは Linux 向けに配布していません。
+
+Rust の導入は不要です。開発やソースからのビルドに必要な Rust の version は [導入ガイド](docs/guide/getting-started.md#開発者向けのソースビルド) を参照してください。Linux と WSL2 はベストエフォート（WSL2 は未検証）、ネイティブ Windows は非対応です。
 
 ## 使い始める
 
